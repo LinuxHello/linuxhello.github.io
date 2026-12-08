@@ -40,7 +40,7 @@
       <p class="lede">Unlock once with your face, fingerprint or PIN. Passkeys then work in browsers, native apps and Electron apps, rooted in a PIN and kept in the TPM or KeePassXC.</p>
       <p class="actions">
         <a class="button primary" href="https://github.com/LinuxHello/linux-hello">See the code</a>
-        <a class="button" href="https://github.com/LinuxHello/linux-hello-architecture">Read the architecture</a>
+        <a class="button" href="https://linuxhello.github.io/linux-hello-architecture/">Read the architecture</a>
       </p>
     </div>
   </header>
@@ -93,7 +93,10 @@
           <li><span class="tag">Routing</span><span class="body">Per relying party: device-bound or portable</span></li>
           <li><span class="tag">Providers</span><span class="body">TPM 2.0, <a href="https://keepassxc.org/">KeePassXC</a>, and a hardware security key as fallback</span></li>
         </ol>
-        <p class="more">The full design is in the <a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/arc42/README.md">Arc42 sections</a>, the C4 model and the <a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/README.md">decision records</a>. The provider path is <a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/0005-provider-path.md">ADR-0005</a>.</p>
+        <h3 class="next">Websites see Linux Hello as a security key</h3>
+        <p class="intro">A website that offers passkeys can ask for a <em>security key</em>, a separate device such as a USB key, or for a <em>built-in authenticator</em>, such as Windows Hello or Touch ID. Linux Hello will appear as a security key, even though it lives inside your computer. This is a decision, not a fault: it lets passkeys work in the browsers people install today, with nothing added to them (<a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/0005-provider-path.md">ADR-0005</a>, amendment of 8 December 2026).</p>
+        <p class="intro">A website that accepts either kind, as every test website tried so far does, works with Linux Hello. A website that asks only for a built-in authenticator will not offer it; use your password or another sign-in method there. How many real websites do that is not known yet.</p>
+        <p class="more">The full design is on the <a href="https://linuxhello.github.io/linux-hello-architecture/">architecture website</a>: the Arc42 sections, every C4 view, and the decision records with their status and date. Its source is in <a href="https://github.com/LinuxHello/linux-hello-architecture">linux-hello-architecture</a>.</p>
       </div>
     </section>
 
@@ -104,12 +107,15 @@
           <h3>Built and tested</h3>
           <ul class="ticks">
             <li>The Agent, the service at the centre: its state API on the system bus, the routing policy engine and the per-user policy layer, the fingerprint method through fprintd and the face method through Howdy, audit records, and the reset after a forgotten PIN</li>
+            <li>The face check in a service of its own: Howdy runs under its own account and AppArmor profile, with the camera and nothing of the Agent's</li>
             <li>The PIN, stretched and checked by the TPM, with a lockout per user</li>
             <li>The TPM provider, the one program that talks to the TPM, tested on a software TPM</li>
+            <li>The unlock window in the TPM (<a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/0029-biometric-unlock-tpm-policy.md">ADR-0029</a>): the TPM itself records that the PIN was entered since the machine started and the session has not locked since. A PIN opens it; locking, logging out and suspending close it</li>
             <li>The PAM module, which asks the Agent in <code>sudo</code>, at the login screen, at the lock screen and when a session is unlocked, and leaves your account password in charge when Linux Hello is not there</li>
             <li>The command-line tool, which sets and changes the PIN and shows the state</li>
             <li>The Plasma parts: the Agent Link, the Auth Prompt and Linux Hello's own login screen, tested in a desktop test VM</li>
-            <li>The Agent's confinement: D-Bus policy, systemd unit and AppArmor profile, tested in virtual machines</li>
+            <li>Linux Hello's page in Plasma's System Settings: whether it runs, the PIN, fingers and face, where each method works, and "I forgot my PIN"</li>
+            <li>The confinement of the Agent and the face check: D-Bus policy, systemd units and AppArmor profiles, tested in virtual machines</li>
           </ul>
         </div>
         <div>
@@ -125,7 +131,7 @@
           <ul class="dashes">
             <li>Passkeys in the browser through the virtual security key, which exists only as the prototype on the left</li>
             <li>The KeePassXC provider, which is a stub</li>
-            <li>The page in Plasma's System Settings</li>
+            <li>A fingerprint or face match that opens the TPM key through the unlock window; today a match is still a yes or no held by the Agent</li>
             <li>Tests on a hardware TPM</li>
             <li>An independent security audit</li>
           </ul>
@@ -163,11 +169,11 @@
           <span class="desc">The code: a Rust workspace with one crate per container, the security profiles and the policy semantics.</span>
         </a>
         <a class="repo" href="https://github.com/LinuxHello/linux-hello-architecture">
-          <span class="name">architecture</span>
-          <span class="desc">Arc42 sections, the C4 model, decision records and spikes. linux-hello pins it as a submodule.</span>
+          <span class="name">linux-hello-architecture</span>
+          <span class="desc">Arc42 sections, the C4 model, decision records and spikes. linux-hello pins it as a submodule, and it is published as the architecture website.</span>
         </a>
         <a class="repo" href="https://github.com/LinuxHello/linux-hello-branding">
-          <span class="name">branding</span>
+          <span class="name">linux-hello-branding</span>
           <span class="desc">The brand guide, the logo and its variants, and the design tokens this page uses.</span>
         </a>
       </div>
