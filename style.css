@@ -158,3 +158,5 @@ footer a { color: var(--lh-blue-300); }
 .foot { display: flex; gap: 1rem; align-items: flex-start; }
 .foot img { flex: none; border-radius: 9px; }
 .foot p { margin: 0; }
+
+h3.next { margin-top: 2.5rem; }
