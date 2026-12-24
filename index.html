@@ -50,7 +50,7 @@
   <main id="main">
     <div class="wrap">
       <aside class="notice" role="note">
-        <strong>Pre-alpha.</strong> A first prototype can unlock <code>sudo</code>, but there are no releases and no external audit. Please do not rely on Linux Hello to protect anything. <a href="#status">What exists today</a>
+        <strong>Pre-alpha.</strong> A prototype signs you in and makes passkeys in virtual machines, but there are no releases and no external audit. Please do not rely on Linux Hello to protect anything. <a href="#status">What exists today</a>
       </aside>
     </div>
 
@@ -96,7 +96,7 @@
           <li><span class="tag">Providers</span><span class="body">TPM 2.0, <a href="https://keepassxc.org/">KeePassXC</a>, and a hardware security key as fallback</span></li>
         </ol>
         <h3 class="next">Websites see Linux Hello as a security key</h3>
-        <p class="intro">A website that offers passkeys can ask for a <em>security key</em>, a separate device such as a USB key, or for a <em>built-in authenticator</em>, such as Windows Hello or Touch ID. Linux Hello will appear as a security key, even though it lives inside your computer. This is a decision, not a fault: it lets passkeys work in the browsers people install today, with nothing added to them (<a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/0005-provider-path.md">ADR-0005</a>, amendment of 8 December 2026).</p>
+        <p class="intro">A website that offers passkeys can ask for a <em>security key</em>, a separate device such as a USB key, or for a <em>built-in authenticator</em>, such as Windows Hello or Touch ID. Linux Hello appears as a security key, even though it lives inside your computer. This is a decision, not a fault: it lets passkeys work in the browsers people install today, with nothing added to them (<a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/adr/0005-provider-path.md">ADR-0005</a>, amendment of 8 December 2026).</p>
         <p class="intro">A website that accepts either kind, as every test website tried so far does, works with Linux Hello. A website that asks only for a built-in authenticator will not offer it; use your password or another sign-in method there. How many real websites do that is not known yet.</p>
         <p class="more">The full design is on the <a href="https://linuxhello.github.io/linux-hello-architecture/">architecture website</a>: the Arc42 sections, every C4 view, and the decision records with their status and date. Its source is in <a href="https://github.com/LinuxHello/linux-hello-architecture">linux-hello-architecture</a>.</p>
       </div>
@@ -117,24 +117,24 @@
             <li>The command-line tool, which sets and changes the PIN and shows the state</li>
             <li>The Plasma parts: the Agent Link, the Auth Prompt and Linux Hello's own login screen, tested in a desktop test VM</li>
             <li>Linux Hello's page in Plasma's System Settings: whether it runs, the PIN, fingers and face, where each method works, and "I forgot my PIN"</li>
-            <li>The confinement of the Agent and the face check: D-Bus policy, systemd units and AppArmor profiles, tested in virtual machines</li>
+            <li>Passkeys in Firefox and Chromium through the virtual security key, kept in the TPM or, as portable passkeys, in a KeePassXC file; tested in virtual machines on Ubuntu 24.04 and 26.04, with a software TPM and a small website made for the test</li>
+            <li>A fingerprint that approves a passkey instead of the PIN while the unlock window is open</li>
+            <li>The confinement of each service: D-Bus policy, systemd units and AppArmor profiles, tested in virtual machines</li>
           </ul>
         </div>
         <div>
-          <h3>Proven in a prototype</h3>
+          <h3>Try it</h3>
           <ul class="ticks">
-            <li>A TPM-backed virtual authenticator, end to end with stock libfido2, Chromium and Firefox (<a href="https://github.com/LinuxHello/linux-hello-architecture/blob/main/spikes/0094-virtual-ctap-end-to-end.md">spike 0094</a>)</li>
-            <li>Keys bound to one relying party on a software TPM</li>
-            <li>A first prototype that unlocks <code>sudo</code> with a PIN kept by the TPM or with a fingerprint, made of the PAM module, the Agent's PIN check, the TPM provider and the command-line tool (<a href="https://github.com/LinuxHello/linux-hello/blob/main/docs/prototype.md">how to try it and remove it</a>)</li>
+            <li>One script installs the prototype on Ubuntu 24.04 or 26.04, and one removes it (<a href="https://github.com/LinuxHello/linux-hello/blob/main/docs/prototype.md">how to try it and remove it</a>)</li>
           </ul>
         </div>
         <div>
-          <h3>Not built yet</h3>
+          <h3>Not tried, or not built yet</h3>
           <ul class="dashes">
-            <li>Passkeys in the browser through the virtual security key, which exists only as the prototype on the left</li>
-            <li>The KeePassXC provider, which is a stub</li>
-            <li>A fingerprint or face match that opens the TPM key through the unlock window; today a match is still a yes or no held by the Agent</li>
-            <li>Tests on a hardware TPM</li>
+            <li>A hardware TPM: every test so far used a software one</li>
+            <li>Passkeys on real websites with today's build</li>
+            <li>Linux Hello's own prompt on the Plasma lock screen, which needs a change in KDE; until then the lock screen shows its question as text</li>
+            <li>A setup wizard for the first run, and packages to install</li>
             <li>An independent security audit</li>
           </ul>
         </div>
