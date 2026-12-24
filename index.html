@@ -118,6 +118,7 @@
             <li>The Plasma parts: the Agent Link, the Auth Prompt and Linux Hello's own login screen, tested in a desktop test VM</li>
             <li>Linux Hello's page in Plasma's System Settings: whether it runs, the PIN, fingers and face, where each method works, and "I forgot my PIN"</li>
             <li>Passkeys in Firefox and Chromium through the virtual security key, kept in the TPM or, as portable passkeys, in a KeePassXC file; tested in virtual machines on Ubuntu 24.04 and 26.04, with a software TPM and a small website made for the test</li>
+            <li>A setup wizard that opens at your first login and leads you through the PIN, a finger and your face; the PIN is tested in virtual machines, a finger and the face with a stand-in</li>
             <li>A fingerprint that approves a passkey instead of the PIN while the unlock window is open</li>
             <li>The confinement of each service: D-Bus policy, systemd units and AppArmor profiles, tested in virtual machines</li>
           </ul>
@@ -125,7 +126,8 @@
         <div>
           <h3>Try it</h3>
           <ul class="ticks">
-            <li>One script installs the prototype on Ubuntu 24.04 or 26.04, and one removes it (<a href="https://github.com/LinuxHello/linux-hello/blob/main/docs/prototype.md">how to try it and remove it</a>)</li>
+            <li>Build Debian packages for Ubuntu 24.04 or 26.04 on your own machine and install them with <code>apt</code> (<a href="https://github.com/LinuxHello/linux-hello/blob/main/docs/packages.md">how to</a>)</li>
+            <li>Or let one script install the prototype from source, and another remove it (<a href="https://github.com/LinuxHello/linux-hello/blob/main/docs/prototype.md">how to try it and remove it</a>)</li>
           </ul>
         </div>
         <div>
@@ -134,7 +136,7 @@
             <li>A hardware TPM: every test so far used a software one</li>
             <li>Passkeys on real websites with today's build</li>
             <li>Linux Hello's own prompt on the Plasma lock screen, which needs a change in KDE; until then the lock screen shows its question as text</li>
-            <li>A setup wizard for the first run, and packages to install</li>
+            <li>Releases: nothing is published or signed yet</li>
             <li>An independent security audit</li>
           </ul>
         </div>
