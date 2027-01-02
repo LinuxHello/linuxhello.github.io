@@ -30,6 +30,7 @@
       <nav aria-label="Main">
         <a href="./">Home</a>
         <a href="#fixes">Fix status</a>
+        <a href="#design-review">Design review</a>
         <a href="#update">Update</a>
         <a href="#findings">Findings</a>
         <a href="#strengths">Strengths</a>
@@ -56,6 +57,11 @@
         <strong>Update, 29 December 2026.</strong> The 32 findings were checked again in the code of that day, and what was written since was reviewed. <a href="#update">Seven new findings</a>, three of them high and fixed since, two old ones that are not as closed as this page said, and a list of statements that are no longer true. The text of each finding of 22 November is not changed.
       </aside>
     </div>
+    <div class="wrap">
+      <aside class="notice" style="margin-top: 1rem" role="note">
+        <strong>Design review, 2 January 2027.</strong> A second review looked at the shape of the system and not at the code: which part trusts which, and what follows when one of them lies or is taken over. It has <a href="#design-review">39 findings, eight of them high, and all of them open</a>. The findings of November and December are not changed.
+      </aside>
+    </div>
 
     <section class="wrap" aria-labelledby="summary">
       <h2 id="summary">Summary</h2>
@@ -77,6 +83,7 @@
 
       <h3 class="sub">On this page</h3>
       <ol class="toc">
+        <li><a href="#design-review">Design review of 2 January 2027: 39 findings about the architecture</a></li>
         <li><a href="#update">Update of 29 December: new findings and corrections</a></li>
         <li><a href="#fixes">Status of the fixes</a></li>
         <li><a href="#method">How the review was done</a></li>
@@ -89,6 +96,122 @@
         <li><a href="#next">What to fix first</a></li>
       </ol>
     </section>
+
+<!-- design-review:start -->
+    <section class="wrap" aria-labelledby="design-review">
+      <h2 id="design-review">Design review of 2 January 2027</h2>
+      <div class="prose">
+        <p>The reviews of November and December looked for faults in the code. This one looks at the design. It asks, for every place where one part of Eggkeep believes another, what an attacker gains when that belief is wrong. It read the architecture repository at <code>d6e5fb5</code> and the code at <code>ffc9284</code>, and uses today's names.</p>
+        <p><strong>An AI model made it by reading. Nothing was run, no real hardware was used, and it is no audit.</strong> Every line it cites was opened and read. Where a finding rests on how a chip, the Linux kernel or another project behaves, and nobody has tried it, the finding says "assumed". All 39 findings are open. The full text, with the evidence for each finding and a drawing of the boundaries, is <a href="https://github.com/Eggkeep/eggkeep-architecture/blob/main/reviews/security.md">reviews/security.md in the architecture repository</a>.</p>
+        <p><strong>The keys themselves are well guarded. The weak places are around them:</strong> where the PIN is typed, how much the Agent is believed, what the security chip's limit on guesses rests on, who may record a finger, and who can release code. Five words are used below. The <em>Agent</em> is Eggkeep's central service, which decides whether a sign-in succeeds. The <em>TPM</em> is the security chip that keeps the keys. The <em>PAM module</em> is the piece that the login screen, the lock screen and <code>sudo</code> load to ask the Agent. <em>fprintd</em> is the Linux service that reads fingerprint readers. The <em>Lead</em> is the AI agent that writes most of Eggkeep's code.</p>
+      </div>
+
+      <ul class="facts">
+        <li><span class="n">8</span><span class="l">high findings</span></li>
+        <li><span class="n">21</span><span class="l">medium findings</span></li>
+        <li><span class="n">10</span><span class="l">low findings</span></li>
+        <li><span class="n">0</span><span class="l">fixed so far</span></li>
+      </ul>
+
+      <h3 class="sub">The findings that matter most</h3>
+
+      <article class="finding high" id="a1">
+        <h3><span class="fid">A-1</span>The PIN is typed where the person's own programs can read it <span class="sev high">High</span> <span class="st open">Open</span></h3>
+        <p><strong>Attacker needs</strong> a program running as the user, and the user typing the PIN once at <code>sudo</code> in a terminal or at KDE's lock screen.</p>
+        <p><strong>Where</strong> ADR-0023, decision points 2 and 3; ADR-0014; spike 0343.</p>
+        <p><strong>What happens.</strong> The PIN is the root of trust: whoever knows it can unlock every key. At <code>sudo</code> and at the lock screen the PAM module asks for it through the program that loaded it, and that program runs under the person's account. The lock screen takes its look from a package named in a file in the person's home directory. A program that captures the PIN once can type it again, and every other defence against such a program assumes that it does not know the PIN. The earlier finding R-01 closed one way to the PIN; this is about the places where it is typed. Assumed: the lock screen loads a package that the person installed.</p>
+        <p><strong>Direction.</strong> Take the PIN only in a window that the Agent starts and that the person's programs cannot stand in for. This is hard to undo and needs a decision record. Three related findings (A-2 to A-4) are in the table below.</p>
+      </article>
+
+      <article class="finding high" id="b1">
+        <h3><span class="fid">B-1</span>The Agent's word alone is the sign-in verdict <span class="sev high">High</span> <span class="st open">Open</span></h3>
+        <p><strong>Attacker needs</strong> one flaw that lets them run code as the Agent's account.</p>
+        <p><strong>Where</strong> <code>crates/pam-eggkeep/src/client.rs</code> (<code>sensor_answer</code>); ADR-0014.</p>
+        <p><strong>What happens.</strong> The PAM module lets a person in when the Agent answers "success". No proof from the TPM reaches the module. One Agent serves every user of the machine, so a flaw in it is sign-in as any enrolled user at any time, and administrator rights wherever that user may use <code>sudo</code>. The threat model covers an Agent that is missing, not one that lies.</p>
+        <p><strong>Direction.</strong> Let the module send a random number and check a signature made by a key in the TPM, against a public key that root owns. The Agent could then forge a sign-in only while the TPM would let it.</p>
+      </article>
+
+      <article class="finding high" id="c1">
+        <h3><span class="fid">C-1</span>The TPM's limit on PIN guesses can be lifted without a secret <span class="sev high">High</span> <span class="st open">Open</span></h3>
+        <p><strong>Attacker needs</strong> the computer in hand, switched off, with a disk they can read, and a USB stick to start it from.</p>
+        <p><strong>Where</strong> ADR-0036 ("the three numbers can be changed without any secret", "sets no administration password"); ADR-0029.</p>
+        <p><strong>What happens.</strong> A TPM refuses further tries after a few wrong ones. Whoever holds its administration password can lift that refusal, and Eggkeep relies on that password being empty. So the attacker can guess, lift the refusal and guess again. ADR-0036 says that trying every six-digit PIN "takes about 19 years", and ADR-0029 that a stolen machine "needs the PIN … also when its disk is not encrypted". Neither holds against this attacker. Assumed, from the TPM's specification: the command that lifts the refusal works with an empty password on real chips.</p>
+        <p><strong>Direction.</strong> Set a random administration password and discard it, or tie the root key to the measured start-up state of the machine. Until then, correct the two sentences and say that a stolen computer without disk encryption is not protected.</p>
+      </article>
+
+      <article class="finding high" id="d1">
+        <h3><span class="fid">D-1</span>A finger can be recorded without the PIN, past Eggkeep <span class="sev high">High</span> <span class="st open">Open</span></h3>
+        <p><strong>Attacker needs</strong> a minute at an unlocked screen.</p>
+        <p><strong>Where</strong> ADR-0027; <code>security/polkit/50-eggkeep-agent.rules</code>.</p>
+        <p><strong>What happens.</strong> ADR-0027 promises that "a finger or a face can be added only by someone who knows the PIN". The same record notes that fprintd's own rule "lets anyone in the active session enrol for themselves without a check". Eggkeep's rule allows the Agent and forbids nobody, so the attacker records their own finger with fprintd directly. It then opens the lock screen and, after the first PIN since the computer started, the passkeys, for as long as the computer stays on (finding D-2). Assumed: fprintd's rule on Ubuntu is as the record says.</p>
+        <p><strong>Direction.</strong> Ship a rule that lets only the Agent's service record a finger, and ask for the PIN when fprintd's list of fingers differs from the one the Agent recorded.</p>
+      </article>
+
+      <article class="finding high" id="g1">
+        <h3><span class="fid">G-1</span>The agent that writes the code can certify its own work <span class="sev high">High</span> <span class="st open">Open</span></h3>
+        <p><strong>Attacker needs</strong> to steer the Lead, for example with instructions hidden in a public issue or in the documentation of a dependency (G-3), or to get a poisoned dependency built on the maintainer's machine (G-2).</p>
+        <p><strong>Where</strong> <code>scripts/ci/dco-check.sh</code>; ADR-0031; ADR-0007.</p>
+        <p><strong>What happens.</strong> The Lead works under the maintainer's account, signs its commits with the maintainer's key and uses his GitHub login. The check that a release was reviewed accepts any tag whose name begins with <code>dco-certified-</code> and does not look at who signed it. Nothing technical separates the maintainer's review from the Lead's own word. ADR-0007 rejected running an agent as the maintainer's user because it "would expose his signing keys, his GitHub login and his home directory"; ADR-0031 does that for the Lead. The install script is a second way (G-4): it is published from the main branch on every change, before any review, and installs a package as root without comparing a fingerprint. Nothing is published yet. This builds on R-06, R-07 and R-39.</p>
+        <p><strong>Direction.</strong> A GitHub identity of the Lead's own without administrator rights, a hardware key that needs a touch for certification and release tags, a gate that checks that signature, and an install script published only by the release workflow.</p>
+      </article>
+
+      <h3 class="sub">All 39 findings</h3>
+      <p class="intro">"Already named" says whether the project's own documents list the weakness. The evidence for each finding is in <a href="https://github.com/Eggkeep/eggkeep-architecture/blob/main/reviews/security.md">the full review</a>.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Id</th><th>Rating</th><th>Finding</th><th>Already named</th></tr></thead><tbody>
+        <tr><td class="id"><a href="#a1">A-1</a></td><td><span class="sev high">High</span></td><td><strong>Where the PIN is typed.</strong> At <code>sudo</code> and at KDE's lock screen the PIN passes through a program of the person's own account.</td><td>For X11 and the PIN socket only</td></tr>
+        <tr><td class="id">A-2</td><td><span class="sev medium">Medium</span></td><td>The window that asks finds the screen through a socket file that the person's programs can replace, and so read a PIN typed into the real window. Assumed to work against KDE's running display server.</td><td>In spike 0616 only</td></tr>
+        <tr><td class="id">A-3</td><td><span class="sev medium">Medium</span></td><td>The present PIN, a new PIN and the password of the passkey file are typed into System Settings, which is not confined.</td><td>Stated, not rated</td></tr>
+        <tr><td class="id">A-4</td><td><span class="sev medium">Medium</span></td><td>The real PIN window says neither which program asked nor what will change, and nothing checks that the asker sits at the machine. Builds on R-37 and R-04.</td><td>No</td></tr>
+        <tr><td class="id"><a href="#b1">B-1</a></td><td><span class="sev high">High</span></td><td><strong>The Agent as the one point of trust.</strong> The PAM module believes the Agent's "success" without proof from the TPM.</td><td>No</td></tr>
+        <tr><td class="id">B-2</td><td><span class="sev medium">Medium</span></td><td>After a user's first PIN since the start, a taken-over Agent can reopen that user's passkeys without the PIN until the next restart, also after the user logged out.</td><td>Partly, in ADR-0029</td></tr>
+        <tr><td class="id">B-3</td><td><span class="sev low">Low</span></td><td>The TPM provider is in the Agent's group, which guards the sockets of the face check, the face recording and the KeePassXC bridge.</td><td>No</td></tr>
+        <tr><td class="id"><a href="#c1">C-1</a></td><td><span class="sev high">High</span></td><td><strong>The TPM and a stolen computer.</strong> The limit on PIN guesses rests on an empty administration password.</td><td>Two decision records claim more</td></tr>
+        <tr><td class="id">C-2</td><td><span class="sev medium">Medium</span></td><td>Any program in the group that may open the TPM can lift the limit, delete Eggkeep's unlock records or clear the chip. "Only the TPM provider opens the TPM" holds among Eggkeep's own programs only.</td><td>Partly</td></tr>
+        <tr><td class="id">C-3</td><td><span class="sev low">Low</span></td><td>The policy accepts a PIN of four digits, while ADR-0036 reasons from six.</td><td>For disk PINs only</td></tr>
+        <tr><td class="id">C-4</td><td><span class="sev medium">Medium</span></td><td>A reset deletes files and nothing in the TPM: a saved copy still signs with the old PIN, and the unlock records pile up until the chip is full, which stops enrolment for everybody.</td><td>The first half</td></tr>
+        <tr><td class="id">C-5</td><td><span class="sev low">Low</span></td><td>Nothing checks what kind of TPM is present; in a virtual machine the keys are as safe as the host's file.</td><td>No</td></tr>
+        <tr><td class="id"><a href="#d1">D-1</a></td><td><span class="sev high">High</span></td><td><strong>Fingerprint and face.</strong> A finger can be recorded through fprintd without the PIN.</td><td>As a reason only</td></tr>
+        <tr><td class="id">D-2</td><td><span class="sev medium">Medium</span></td><td>After one PIN since the start, a finger at the lock screen reopens the passkeys with no limit in time, also after sleep. The threat model and two notes still say "until the next lock".</td><td>In ADR-0029; other notes contradict it</td></tr>
+        <tr><td class="id">D-3</td><td><span class="sev medium">Medium</span></td><td>A program that tells the Agent it is the login screen is believed. It can start the reader or the camera and, on a match, open the passkeys. This walks around the fix of R-37.</td><td>Builds on R-37</td></tr>
+        <tr><td class="id">D-4</td><td><span class="sev medium">Medium</span></td><td>A finger given for <code>sudo</code> is not tied to what is allowed, and the finger is on for <code>sudo</code> by default.</td><td>Accepted in ADR-0023</td></tr>
+        <tr><td class="id">D-5</td><td><span class="sev medium">Medium</span></td><td>If installing face recognition stops early, Howdy's own sign-in line stays and a face alone signs people in.</td><td>No</td></tr>
+        <tr><td class="id">D-6</td><td><span class="sev low">Low</span></td><td>Recording a face runs Howdy's code as root behind one barrier, and the face is on at the login screen by default.</td><td>Partly</td></tr>
+        <tr><td class="id">E-1</td><td><span class="sev medium">Medium</span></td><td><strong>The login screen.</strong> Eggkeep's login screen sees every PIN and password, is not confined, and shows account pictures that any user can choose before anybody has signed in.</td><td>"Not confined" only</td></tr>
+        <tr><td class="id">E-2</td><td><span class="sev medium">Medium</span></td><td>Typing the word <code>password</code> hands over to the account password at any time, which walks around an administrator's rule of two factors.</td><td>Partly</td></tr>
+        <tr><td class="id">E-3</td><td><span class="sev low">Low</span></td><td>Two units that run as root and change the sign-in configuration have no sandbox.</td><td>No</td></tr>
+        <tr><td class="id">E-4</td><td><span class="sev low">Low</span></td><td>After a sign-in with PIN or finger KDE's password store stays closed, and no decision says how it opens.</td><td>As a cost</td></tr>
+        <tr><td class="id">F-1</td><td><span class="sev medium">Medium</span></td><td><strong>Passkeys.</strong> A program of the user can put its own request in place of the browser's for the same website; the window shows the right name. Builds on R-36.</td><td>Partly</td></tr>
+        <tr><td class="id">F-2</td><td><span class="sev medium">Medium</span></td><td>Nothing limits how many real windows a program can raise.</td><td>No</td></tr>
+        <tr><td class="id">F-3</td><td><span class="sev medium">Medium</span></td><td>Passkeys that may be copied lie in a file that the person's programs can read, behind a password the person chose.</td><td>For another attacker</td></tr>
+        <tr><td class="id">F-4</td><td><span class="sev medium">Medium</span></td><td>The accepted documents still allow weaker ways than the code: approval for 60 seconds, by a click, or not at all.</td><td>No</td></tr>
+        <tr><td class="id">F-5</td><td><span class="sev low">Low</span></td><td>The key tells any program, without a touch, whether there is a passkey for a website; the audit record cannot name the website.</td><td>No</td></tr>
+        <tr><td class="id"><a href="#g1">G-1</a></td><td><span class="sev high">High</span></td><td><strong>Building and releasing.</strong> The Lead can certify its own work.</td><td>Partly</td></tr>
+        <tr><td class="id">G-2</td><td><span class="sev high">High</span></td><td>The Lead and its builds run as the maintainer's user, next to his signing key, which ADR-0007 rejected for another agent.</td><td>No</td></tr>
+        <tr><td class="id">G-3</td><td><span class="sev high">High</span></td><td>Text that the Lead reads can carry instructions meant for it; the threat model has no such attacker. High together with G-1 and G-2.</td><td>No</td></tr>
+        <tr><td class="id">G-4</td><td><span class="sev high">High</span></td><td>The install script and the package with the signing key are published from the main branch before any review. High once something is published.</td><td>No</td></tr>
+        <tr><td class="id">G-5</td><td><span class="sev medium">Medium</span></td><td>The tool with which the Lead merges refuses fewer files than ADR-0031 keeps for the maintainer.</td><td>No</td></tr>
+        <tr><td class="id">G-6</td><td><span class="sev medium">Medium</span></td><td>New dependency code gets no review; a check that a claim about the build rests on is not built; the signing key of the packages has no lifetime; one administrator account.</td><td>Partly</td></tr>
+        <tr><td class="id">G-7</td><td><span class="sev low">Low</span></td><td>The outside audit is a sentence and no gate of the release.</td><td>No</td></tr>
+        <tr><td class="id">H-1</td><td><span class="sev medium">Medium</span></td><td><strong>The threat model.</strong> It says it was written before any sign-in code existed, and its drawing does not match what is installed.</td><td>No</td></tr>
+        <tr><td class="id">H-2</td><td><span class="sev medium">Medium</span></td><td>Four attackers are missing from it: a taken-over Agent, another program that may open the TPM, text that steers the Lead, and a person with a minute at an unlocked screen.</td><td>No</td></tr>
+        <tr><td class="id">H-3</td><td><span class="sev low">Low</span></td><td>Two statements of the architecture are untrue: that a program sends only a hash of a website's name, and that the command-line tool is confined.</td><td>No</td></tr>
+        <tr><td class="id">H-4</td><td><span class="sev medium">Medium</span></td><td>Nobody would notice an attack: only the Agent keeps records, a failed record is ignored, and no alert exists.</td><td>Partly</td></tr>
+        <tr><td class="id">H-5</td><td><span class="sev low">Low</span></td><td>A service checks at its start that its confinement has the right name, not the right content.</td><td>No</td></tr>
+      </tbody></table></div>
+
+      <h3 class="sub">Checked and found sound</h3>
+      <div class="prose"><p>A passkey cannot be copied out of the TPM and cannot sign for another website. Among Eggkeep's parts only the TPM provider reaches the chip. A restart closes every unlock. The virtual security key refuses the risky parts of its protocol, gives websites nothing to follow a person by, and says truthfully whether a passkey can be copied. Every passkey request takes a gesture of its own. Only the Agent owns its name on the system bus. A user cannot loosen an administrator's rule. The build fixes every tool and outside action it uses. Without its confinement no Eggkeep service starts, and the account password still works.</p></div>
+
+      <h3 class="sub">What to do first</h3>
+      <div class="prose"><ol>
+        <li><strong>Small changes that can be undone:</strong> the rule for recording a finger (D-1), the login screen's claim (D-3), Howdy's sign-in line (D-5), the PIN window (A-4), a PIN of six digits (C-3), the unlock records (C-4), a limit on windows (F-2), the list of the merge tool (G-5).</li>
+        <li><strong>Documents that promise more than holds:</strong> the two sentences of C-1, the notes of D-2, the ways of F-4, and the threat model.</li>
+        <li><strong>Decisions for the maintainer that are hard to undo:</strong> where the PIN may be typed, a sign-in verdict that the TPM backs, an administration password for the TPM, an identity and a key of the Lead's own, and where the install script is published from.</li>
+        <li><strong>Before anyone relies on Eggkeep:</strong> a run on a real TPM, confinement for the login screen, records and alerts, and the outside audit.</li>
+      </ol></div>
+    </section>
+<!-- design-review:end -->
 
 <!-- update:start -->
     <section class="wrap" aria-labelledby="update">
